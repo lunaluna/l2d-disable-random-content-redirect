@@ -110,10 +110,7 @@ add_filter( 'wp_enable_random_content_redirect', 'l2ddrcr_filter_enable' );
  * new WP_Query( array( 'random' => 1 ) ) のようにコードから直接渡す場合には効かない.
  * リクエストの解析を通らないため.
  *
- * 外すのは, このプラグインがリダイレクトを止めているときだけ.
- * 独自フィルター l2ddrcr_disable_random_redirect で false を返したときは外さず, コアの挙動に戻す.
- * ほかのプラグインだけが wp_enable_random_content_redirect で止めている場合も外さない
- * (そのプラグインの判断に任せる).
+ * 外すのは, このプラグインがリダイレクトを止めているときだけ(l2ddrcr_should_random_query_var_be_removed()).
  *
  * @param mixed $public_query_vars 公開クエリ変数の名前の配列.
  * @return mixed random を外した配列. 配列でないときは, 受け取った値をそのまま返す.
@@ -124,9 +121,7 @@ function l2ddrcr_filter_query_vars( $public_query_vars ) {
 		return $public_query_vars;
 	}
 
-	// 7.2 未満のコアには random が無いので, 何もしない.
-	// その版で random があれば, ほかのプラグインが自分で足したものなので, 消してはいけない.
-	if ( ! l2ddrcr_is_supported() || ! l2ddrcr_should_disable() ) {
+	if ( ! l2ddrcr_should_random_query_var_be_removed() ) {
 		return $public_query_vars;
 	}
 
@@ -134,6 +129,45 @@ function l2ddrcr_filter_query_vars( $public_query_vars ) {
 	return array_values( array_diff( $public_query_vars, array( 'random' ) ) );
 }
 add_filter( 'query_vars', 'l2ddrcr_filter_query_vars' );
+
+/**
+ * 公開クエリ変数から random を外してよいかを返す.
+ *
+ * 次のすべてを満たすときだけ外す.
+ *
+ * 1. 7.2 以上である. 7.2 未満のコアには random が無い. その版で random があれば,
+ *    ほかのプラグインが自分で足したものなので, 消してはいけない.
+ * 2. このプラグインが無効化しようとしている(独自フィルター l2ddrcr_disable_random_redirect が true).
+ *    false を返したときは外さず, コアの挙動に戻す.
+ * 3. 最終的にもリダイレクトが無効になっている(wp_is_random_content_redirect_enabled() が false).
+ *    ほかのプラグインが後の優先度で true を返して有効に戻した場合, /random/ のルール(random=1)は
+ *    保存されている. ここで外すと, そのルールに一致しても random が拾われず, /random/ が
+ *    トップページなどを表示してしまう(2026-12-08, 7.2-RC6 の通しテスト S8 で確認).
+ * 4. random をクエリ変数として使う投稿タイプ・タクソノミーが無い.
+ *    スラッグが random の投稿タイプは, 既定でクエリ変数 random を使い, 自分で公開クエリ変数に足す
+ *    (class-wp-post-type.php の add_rewrite_rules() の中の $wp->add_query_var()).
+ *    外すと, /random/foo/ のような個別ページが表示できなくなる(2026-12-08, 通しテスト S12 で確認).
+ *    この場合は 7.1 までも random がクエリ変数だったので, 外さないほうが 7.1 と同じになる.
+ *
+ * ほかのプラグインだけがコアのフィルター wp_enable_random_content_redirect で止めている場合
+ * (2 を満たさない場合)は外さない. そのプラグインの判断に任せる(2026-12-08 にユーザーが決定).
+ *
+ * @return bool 外してよいなら true.
+ */
+function l2ddrcr_should_random_query_var_be_removed() {
+	if ( ! l2ddrcr_is_supported() || ! l2ddrcr_should_disable() || wp_is_random_content_redirect_enabled() ) {
+		return false;
+	}
+
+	// query_var は, 使わない投稿タイプ・タクソノミーでは false になる. 文字列のときだけ比べる.
+	foreach ( array_merge( get_post_types( array(), 'objects' ), get_taxonomies( array(), 'objects' ) ) as $object ) {
+		if ( 'random' === $object->query_var ) {
+			return false;
+		}
+	}
+
+	return true;
+}
 
 /**
  * この WordPress にランダムな投稿へのリダイレクトの機能があるかを返す.
