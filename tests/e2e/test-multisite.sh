@@ -25,6 +25,8 @@ BASE() { if [ "$MODE" = subdir ] && [ "$1" != main ]; then echo "/$1/"; else ech
 
 # 1 つのサイトの /random/ 系の URL をまとめて調べる.
 # 使い方: SITE <ラベル> <main|site2|...> <random の期待> <?random の期待>
+# プラグインが止めているときの ?random の期待は 200#l2ddrcr-random-no にする
+# (1.1.0 から random を公開クエリ変数から外すので, is_random() が false になる).
 SITE() {
 	local b cat
 	b=$(BASE "$2")
@@ -52,30 +54,30 @@ for s in main site2 site3; do ST "M1 $s" "$(URL $s)" 5 none; done
 H "M2 ネットワークで有効化"
 W plugin activate $PLUGIN_SLUG --network
 for s in main site2 site3; do ST "M2-直後 $s" "$(URL $s)" 0 none; done
-for s in main site2 site3; do SITE "M2-$s" $s 404 200; done
+for s in main site2 site3; do SITE "M2-$s" $s 404 200#l2ddrcr-random-no; done
 for s in main site2 site3; do ST "M2-後 $s" "$(URL $s)" 0 disabled; done
 
 H "M3 ネットワーク有効化中に新しいサイトを作る"
 W site create --slug=site4 --title="Site 4" >/dev/null
-SITE M3-site4 site4 404 200
+SITE M3-site4 site4 404 200#l2ddrcr-random-no
 ST "M3 site4" "$(URL site4)" 0 disabled
 
 H "M4 site2 だけ独自フィルターを false に(次のアクセスでそのサイトだけ戻る)"
 W --url="$(URL site2)" option update l2ddrcr_e2e_disable 0 >/dev/null
 SITE M4-site2 site2 302 302
-SITE M4-main main 404 200
+SITE M4-main main 404 200#l2ddrcr-random-no
 ST "M4 site2" "$(URL site2)" 5 enabled
 W --url="$(URL site2)" option delete l2ddrcr_e2e_disable >/dev/null
-SITE M4-site2戻す site2 404 200
+SITE M4-site2戻す site2 404 200#l2ddrcr-random-no
 ST "M4-戻す site2" "$(URL site2)" 0 disabled
 
 H "M5 site3 だけ, ほかのプラグインが後で true を返す(レビューの指摘 1)"
 W --url="$(URL site3)" option update l2ddrcr_e2e_core_filter 'true@20' >/dev/null
 SITE M5-site3 site3 302 302
-SITE M5-main main 404 200
+SITE M5-main main 404 200#l2ddrcr-random-no
 ST "M5 site3" "$(URL site3)" 5 enabled
 W --url="$(URL site3)" option delete l2ddrcr_e2e_core_filter >/dev/null
-SITE M5-site3外す site3 404 200
+SITE M5-site3外す site3 404 200#l2ddrcr-random-no
 ST "M5-外す site3" "$(URL site3)" 0 disabled
 
 H "M6 ネットワークで無効化"
@@ -93,9 +95,9 @@ else
 	echo "FAIL M7          プラグインの状態 期待 active-network 結果 $STATUS"
 	FAILS=$((FAILS + 1))
 fi
-SITE M7-site2 site2 404 200
-SITE M7-main main 404 200
-SITE M7-site3 site3 404 200
+SITE M7-site2 site2 404 200#l2ddrcr-random-no
+SITE M7-main main 404 200#l2ddrcr-random-no
+SITE M7-site3 site3 404 200#l2ddrcr-random-no
 W plugin deactivate $PLUGIN_SLUG --network
 SITE M7-無効化 site2 302 302
 SITE M7-無効化 main 302 302

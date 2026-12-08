@@ -18,6 +18,12 @@ for id in $(W post list --post_type=post,page,random --post_status=any,trash --n
 	$(W post list --post_type=post --post_status=any,trash --name=random-notes --field=ID); do
 	W post delete "$id" --force >/dev/null
 done
+# 前回の実行で残ったトップページの設定と固定ページ(S14)を片付ける.
+W option update show_on_front posts >/dev/null
+W option delete page_on_front >/dev/null
+for id in $(W post list --post_type=page --post_status=any,trash --name=l2ddrcr-front --field=ID); do
+	W post delete "$id" --force >/dev/null
+done
 W rewrite flush >/dev/null
 ABOUT=$(W post list --post_type=page --name=about --field=ID)
 rm_debug_log() { (cd "$ENV_DIR" && wp-env run cli -- bash -c 'rm -f wp-content/debug.log' >/dev/null 2>&1); }
@@ -110,6 +116,35 @@ W post delete "$CPT" --force >/dev/null
 W option delete l2ddrcr_e2e_cpt >/dev/null
 W rewrite flush >/dev/null
 X S12-後片付け $T "/random/::404"
+
+H "S14 ?random のクエリ文字列を無視する(1.1.0. ホームページに固定ページを表示する設定)"
+# 7.2 のコアは random を公開クエリ変数にしたので, /?random=1 が固定ページではなく投稿一覧になる.
+# プラグインが止めているときは random を外し, 7.1 までと同じく固定ページを表示する.
+# /?random=&utm_source=x の 301(値の空の random= を random にする)は, トップページの canonical の転送で,
+# 7.1.5 でも同じ(2026-12-08 に 7.1.5 と 7.2-RC6 で同じ URL を比べて確認).
+FRONT=$(W post create --post_type=page --post_title=Front --post_name=l2ddrcr-front --post_status=publish --porcelain)
+W option update show_on_front page >/dev/null
+W option update page_on_front "$FRONT" >/dev/null
+X S14 $T "/::200#page-id-$FRONT" "/?random=1::200#page-id-$FRONT" "/?random::200#page-id-$FRONT" \
+	"/?random=0::200#page-id-$FRONT" "/?random&utm_source=x::200#page-id-$FRONT" "/?utm_source=x::200#page-id-$FRONT" \
+	"/?random=&utm_source=x::301>/?random&utm_source=x" \
+	"/?random=1::200#l2ddrcr-random-no" "/category/news/?random::200#l2ddrcr-random-no" \
+	"/category/news/?random::200#category-news" "/hello2/?random::200#single" "/random/::404"
+# ほかのプラグインだけが止めているときは外さない(外すのは, このプラグインが止めているときだけ).
+# 7.2 のコアと同じく, トップは投稿一覧になり, is_random() は true になる.
+W option update l2ddrcr_e2e_disable 0 >/dev/null
+W option update l2ddrcr_e2e_core_filter 'false@5' >/dev/null
+X S14-ほか $T "/?random=1::200#blog" "/category/news/?random::200#l2ddrcr-random-yes"
+W option delete l2ddrcr_e2e_core_filter >/dev/null
+W option delete l2ddrcr_e2e_disable >/dev/null
+# プラグインなし(コアの挙動). ?random でランダムな投稿へ転送される.
+W plugin deactivate $PLUGIN_SLUG >/dev/null
+X S14-コア $T "/?random=1::302" "/category/news/?random::302"
+W plugin activate $PLUGIN_SLUG >/dev/null
+X S14-戻す $T "/?random=1::200#page-id-$FRONT"
+W option update show_on_front posts >/dev/null
+W option delete page_on_front >/dev/null
+W post delete "$FRONT" --force >/dev/null
 
 H "S13 debug.log"
 DEBUG_LOG

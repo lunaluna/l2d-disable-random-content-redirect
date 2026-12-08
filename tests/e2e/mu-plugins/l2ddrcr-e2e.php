@@ -9,6 +9,7 @@
  * - l2ddrcr_e2e_core_filter: ほかのプラグインの代わりに, コアのフィルター wp_enable_random_content_redirect を変える.
  *   'false@5' なら優先度 5 で false, 'true@20' なら優先度 20 で true を返す. 無ければ何もしない.
  * - l2ddrcr_e2e_cpt: '1' ならカスタム投稿タイプ random(has_archive あり)を登録する.
+ * - 常に: is_random() の結果を body の class に出す(l2ddrcr_e2e_body_class()). 1.1.0 で追加.
  *
  * @package L2D_Disable_Random_Content_Redirect
  */
@@ -70,3 +71,21 @@ function l2ddrcr_e2e_register_cpt() {
 	}
 }
 add_action( 'init', 'l2ddrcr_e2e_register_cpt' );
+
+/**
+ * テスト用に, is_random() の結果を body の class に出す(l2ddrcr-random-yes / l2ddrcr-random-no).
+ *
+ * ?random を付けた URL で, リダイレクトもされず見た目も同じ場合に,
+ * random がクエリに入ったかどうかを HTTP の応答から確かめるため(1.1.0 で追加).
+ * 7.2 未満には is_random() が無いので, そのときは何も足さない.
+ *
+ * @param string[] $classes body の class.
+ * @return string[] body の class.
+ */
+function l2ddrcr_e2e_body_class( $classes ) {
+	if ( function_exists( 'is_random' ) ) {
+		$classes[] = is_random() ? 'l2ddrcr-random-yes' : 'l2ddrcr-random-no';
+	}
+	return $classes;
+}
+add_filter( 'body_class', 'l2ddrcr_e2e_body_class' );
