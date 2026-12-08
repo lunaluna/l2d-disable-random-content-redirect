@@ -3,7 +3,7 @@
  * Plugin Name:       L2D disable random content redirect
  * Plugin URI:        https://github.com/lunaluna/l2d-disable-random-content-redirect
  * Description:       WordPress 7.2 で追加された /random/ などのランダムな投稿へのリダイレクトを無効化し, URL に付いた ?random も無視します.
- * Version:          1.0.0
+ * Version:          1.1.0
  * Tested up to:      7.2
  * Network:           true
  * Author:            lunaluna_dev
