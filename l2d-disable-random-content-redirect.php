@@ -92,6 +92,50 @@ function l2ddrcr_filter_enable( $enabled ) {
 add_filter( 'wp_enable_random_content_redirect', 'l2ddrcr_filter_enable' );
 
 /**
+ * 公開クエリ変数から random を外す.
+ *
+ * WordPress 7.2 で, random が公開クエリ変数に加わった(class-wp.php の $public_query_vars).
+ * このため, リダイレクトを止めていても, URL に ?random が付くと表示が 7.1 までと変わる.
+ *
+ * - トップページ: /?random=1 が「ホームページに表示する固定ページ」ではなく投稿一覧になる.
+ *   class-wp-query.php の parse_query() は, クエリが空(または preview / page / paged / cpage だけ)の
+ *   ときにだけ固定ページを表示する. random が入ると, 値に関係なくこの条件から外れる.
+ * - アーカイブ: /category/news/?random で is_random() が true になる(class-wp-query.php の parse_query()).
+ *
+ * query_vars フィルターは WP::parse_request() の中でだけ呼ばれ(7.2-RC6 では class-wp.php 310 行),
+ * その一覧にある名前だけが GET / POST とリライトルールの一致結果から拾われる.
+ * なので, ここで外せば ?random は無視され, 7.1 までと同じ表示になる.
+ * リダイレクトはしない(?random を付けたままの URL で, そのまま 200 を返す).
+ *
+ * new WP_Query( array( 'random' => 1 ) ) のようにコードから直接渡す場合には効かない.
+ * リクエストの解析を通らないため.
+ *
+ * 外すのは, このプラグインがリダイレクトを止めているときだけ.
+ * 独自フィルター l2ddrcr_disable_random_redirect で false を返したときは外さず, コアの挙動に戻す.
+ * ほかのプラグインだけが wp_enable_random_content_redirect で止めている場合も外さない
+ * (そのプラグインの判断に任せる).
+ *
+ * @param mixed $public_query_vars 公開クエリ変数の名前の配列.
+ * @return mixed random を外した配列. 配列でないときは, 受け取った値をそのまま返す.
+ */
+function l2ddrcr_filter_query_vars( $public_query_vars ) {
+	// ほかのプラグインが配列以外を返したときは, 触らずに返す.
+	if ( ! is_array( $public_query_vars ) ) {
+		return $public_query_vars;
+	}
+
+	// 7.2 未満のコアには random が無いので, 何もしない.
+	// その版で random があれば, ほかのプラグインが自分で足したものなので, 消してはいけない.
+	if ( ! l2ddrcr_is_supported() || ! l2ddrcr_should_disable() ) {
+		return $public_query_vars;
+	}
+
+	// array_diff() はキーを残すので, array_values() で詰め直す.
+	return array_values( array_diff( $public_query_vars, array( 'random' ) ) );
+}
+add_filter( 'query_vars', 'l2ddrcr_filter_query_vars' );
+
+/**
  * この WordPress にランダムな投稿へのリダイレクトの機能があるかを返す.
  *
  * バージョン番号では判定しない. version_compare( '7.2-RC3', '7.2', '>=' ) は false になり,
