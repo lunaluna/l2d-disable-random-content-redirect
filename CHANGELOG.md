@@ -2,6 +2,18 @@
 
 このファイルの形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) にもとづきます。リリースのとき、該当するバージョンの節が GitHub Release のリリースノートになります。
 
+## [Unreleased]
+
+### 変更
+
+- リダイレクトを止めているとき、`random` を公開クエリ変数から外し、URL に付いた `?random` を無視するようにしました。WordPress 7.2 では、リダイレクトを止めていても、ホームページに固定ページを表示する設定で `/?random=1` などが投稿一覧になっていました。7.1 までと同じく、固定ページを表示します。アーカイブに `?random` を付けたときの `is_random()` も `false` になります。リダイレクトはしません。
+- 次のときは `random` を外しません: 独自フィルター `l2ddrcr_disable_random_redirect` が `false` のとき、ほかのプラグインがリダイレクトを有効に戻したとき、ほかのプラグインだけが止めているとき、`random` をクエリ変数に使う投稿タイプ・タクソノミーがあるとき。
+
+### テスト
+
+- PHPUnit のテスト(`class-l2ddrcr-test-query-vars.php`)と、HTTP の通しテストのシナリオ S14 を追加しました。
+- README に、wp-env 10.39.0 で PHPUnit を動かすための手順を足しました。
+
 ## [1.0.0] - 2026-11-26
 
 最初のリリースです。

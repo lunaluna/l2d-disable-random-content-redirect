@@ -1,10 +1,10 @@
 # L2D disable random content redirect
 
-WordPress 7.2 で追加された「ランダムな投稿へのリダイレクト」(`/random/` など)を無効化するプラグインです。
+WordPress 7.2 で追加された「ランダムな投稿へのリダイレクト」(`/random/` など)を無効化するプラグインです。URL に付いた `?random` も無視し、7.1 までと同じ表示にします。
 
 - バージョン: 1.0.0
 - プラグインのスラッグ: `l2d-disable-random-content-redirect`
-- 動作確認: WordPress 7.2-RC3(シングルサイト・サブディレクトリ型とサブドメイン型のマルチサイト)、7.1.5(シングルサイト)。いずれも wp-env
+- 動作確認: WordPress 7.2-RC6(シングルサイト・サブディレクトリ型とサブドメイン型のマルチサイト)、7.1.5(シングルサイト)。いずれも wp-env。1.0.0 は 7.2-RC3 でも確認
 
 ## 何をするか
 
@@ -23,6 +23,28 @@ WordPress 7.2 では、次のような URL にアクセスすると、ランダ�
 | `/random/author/admin/` | 302 | 404 |
 | `/category/news/?random` | 302 | 200(普通のカテゴリーアーカイブ) |
 | `/?s=hello&random` | 301(`/?s=hello` へ) | 200(普通の検索結果) |
+
+### `?random` のクエリ文字列を無視する(1.1.0 から)
+
+WordPress 7.2 では、`random` が公開クエリ変数になりました。このため、リダイレクトを止めていても、URL に `?random` が付くと表示が 7.1 までと変わります。特に「ホームページの表示」を固定ページにしているサイトで、`/?random=1` が固定ページではなく投稿一覧になります(`random` の値は関係ありません)。
+
+このプラグインは、リダイレクトを止めているとき、`query_vars` フィルターで `random` を公開クエリ変数から外します。`?random` は無視され、7.1 までと同じ表示になります。リダイレクトはしません(`?random` を付けたままの URL で表示します)。
+
+| URL(ホームページに固定ページを表示する設定) | 7.2 + 1.0.0 | 7.2 + 1.1.0(7.1 と同じ) |
+| --- | --- | --- |
+| `/?random=1`、`/?random`、`/?random=0` | 200(投稿一覧) | 200(固定ページ) |
+| `/category/news/?random` | 200(`is_random()` が `true`) | 200(`is_random()` が `false`) |
+
+7.1.5 と、7.2-RC6 + 1.1.0 で、`?random` を付けた URL やパスに `random` を含む URL など 16 の URL を比べ、すべて同じ結果になることを確かめました。`/?random=`(値が空)は 301 で `/?random` に転送されますが、これはトップページでのコアの転送で、7.1.5 でも同じです。
+
+次のときは `random` を外しません。
+
+- 独自フィルター `l2ddrcr_disable_random_redirect` で `false` を返したとき(コアの挙動に戻す)
+- このプラグインが止めていても、ほかのプラグインが後の優先度で `wp_enable_random_content_redirect` に `true` を返し、リダイレクトが有効に戻ったとき。外すと、`/random/` のルールが効かなくなるためです
+- ほかのプラグインだけが `wp_enable_random_content_redirect` で止めているとき(そのプラグインの判断に任せます)
+- `random` をクエリ変数に使う投稿タイプ・タクソノミーがあるとき(例: スラッグが `random` のカスタム投稿タイプ)。外すと、その個別ページなどが表示できなくなるためです。この場合は 7.1 でも `random` がクエリ変数なので、外さないほうが 7.1 と同じになります
+
+`new WP_Query( array( 'random' => 1 ) )` のように、コードから直接 `random` を渡す場合には影響しません。
 
 ## 使い方
 
@@ -75,7 +97,7 @@ WordPress 7.2 では、次のような URL にアクセスすると、ランダ�
 
 ### `l2ddrcr_disable_random_redirect`
 
-無効化するかを返します。既定は `true`(無効化する)です。`false` を返すと、このプラグインは何もせず、コアの挙動に戻ります。
+無効化するかを返します。既定は `true`(無効化する)です。`false` を返すと、このプラグインは何もせず、コアの挙動に戻ります(`random` も公開クエリ変数から外しません)。
 
 ```php
 // 例: このサイトでは /random/ を使う.
@@ -93,7 +115,7 @@ add_filter( 'l2ddrcr_disable_random_redirect', '__return_false' );
 - ほかのプラグインが**後の優先度**(11 以上)で `true` を返すと、そちらが優先され、ランダムな投稿へのリダイレクトは有効になります。
 - このプラグインを無効化しない設定(独自フィルターが `false`)のときは、受け取った値をそのまま返します。先にほかのプラグインが `false` にしていれば、無効のままです。
 
-どちらの場合も、リライトルールは最終結果に合わせて自動で作り直されます。
+どちらの場合も、リライトルールは最終結果に合わせて自動で作り直されます。`random` を公開クエリ変数から外すかも、最終結果で決まります(最終的にリダイレクトが有効なら外しません)。
 
 ## 注意
 
@@ -101,7 +123,7 @@ add_filter( 'l2ddrcr_disable_random_redirect', '__return_false' );
   - これは 404 の URL 全般に対するコアの挙動で、WordPress 7.2 より前と同じです。このプラグインでは止めません。
   - 止めたいときは `add_filter( 'do_redirect_guess_404_permalink', '__return_false' );` を使います(サイト全体の推測リダイレクトが止まります)。
   - 確認したパーマリンク構造は `/%postname%/` だけです。
-- `random` は公開クエリ変数のまま残ります。このため `/category/news/?random` では、リダイレクトはされませんが、`is_random()` は `true` を返します。`is_random()` で表示を分けているテーマやプラグインがあれば、確認してください。
+- 1.0.0 では `random` が公開クエリ変数のまま残り、`/category/news/?random` で `is_random()` が `true` を返していました。1.1.0 からは `random` を外すので、`false` になります(上の「`?random` のクエリ文字列を無視する」)。ただし、上に書いた「外さない」場合は、今も `true` になります。
 - ほかのプラグインが `random_rewrite_rules` フィルターで `/random/` のルールを足した場合、ルールには一致しますが、リダイレクトはされません。
 
 ## 今後の課題
@@ -143,7 +165,13 @@ PHPUnit と HTTP の通しテストは、WordPress 7.2 以降と wp-env(Docker)�
 
 ## テスト
 
-wp-env(Docker)を使います。動作確認したのは wp-env 8.4.0 です。
+wp-env(Docker)を使います。動作確認したのは wp-env 8.4.0 と 10.39.0 です。
+
+wp-env 10.39.0 の tests-cli コンテナには PHPUnit 10.5 だけが入っていて、WordPress のテストに必要な Yoast PHPUnit Polyfills がありません(2026-12-08 に確認)。そのままでは「The PHPUnit Polyfills library is a requirement」で止まるので、最初に一度だけ、コンテナに PHPUnit 9.6 と Polyfills を入れてください。
+
+```sh
+wp-env run tests-cli -- bash -c 'composer global require --dev -W --no-interaction "phpunit/phpunit:^9.6" "yoast/phpunit-polyfills:^1.1 || ^2.0 || ^3.0 || ^4.0"'
+```
 
 ### PHPUnit の統合テスト
 

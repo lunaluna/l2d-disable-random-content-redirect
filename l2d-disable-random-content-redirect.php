@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       L2D disable random content redirect
  * Plugin URI:        https://github.com/lunaluna/l2d-disable-random-content-redirect
- * Description:       WordPress 7.2 で追加された /random/ などのランダムな投稿へのリダイレクトを無効化します.
- * Version:           1.0.0
+ * Description:       WordPress 7.2 で追加された /random/ などのランダムな投稿へのリダイレクトを無効化し, URL に付いた ?random も無視します.
+ * Version:          1.0.0
  * Tested up to:      7.2
  * Network:           true
  * Author:            lunaluna_dev
@@ -17,6 +17,8 @@
  * ランダムに選ばれた投稿へリダイレクトされる. この機能は既定で有効なので,
  * 意図しないアクセスが起きる. このプラグインは, コアのフィルター
  * wp_enable_random_content_redirect に false を返して, 機能をまるごと止める.
+ * あわせて, 7.2 で公開クエリ変数になった random を外し, ?random が付いた URL を
+ * 7.1 までと同じ表示にする(1.1.0 から. l2ddrcr_filter_query_vars()).
  *
  * Requires at least はあえて付けない. 7.2 未満ではコアのフィルターが呼ばれないので,
  * 有効化しても何も起きない. 7.2 に上げたときに, そのまま効くようにするため.
